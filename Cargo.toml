@@ -1,0 +1,51 @@
+﻿[package]
+name = "arpadata"
+version = "0.1.0"
+edition = "2021"
+authors = ["ArpaData Team"]
+description = "AI-Powered Code Generation Factory with Real-time Validation"
+license = "Proprietary"
+repository = "https://github.com/Aran1986/arpadata"
+keywords = ["ai", "code-generation", "validation", "lm-studio"]
+categories = ["development-tools", "web-programming"]
+
+[dependencies]
+tokio = { version = "1.35", features = ["full"] }
+actix-web = "4.4"
+actix-cors = "0.7"
+actix-files = "0.6"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sqlx = { version = "0.7", features = ["runtime-tokio-rustls", "sqlite", "postgres", "mysql", "migrate", "macros", "offline"] }
+reqwest = { version = "0.11", features = ["json"] }
+uuid = { version = "1.6", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+dotenv = "0.15"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+anyhow = "1.0"
+thiserror = "1.0"
+tokio-util = "0.7"
+futures = "0.3"
+tempfile = "3.8"
+zip = "0.6"
+config = "0.13"
+
+[dev-dependencies]
+mockito = "1.2"
+criterion = "0.5"
+
+[[bench]]
+name = "benchmark"
+harness = false
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+
+[profile.dev]
+opt-level = 0
+debug = true
+

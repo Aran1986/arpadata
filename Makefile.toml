@@ -1,0 +1,38 @@
+﻿# Location: arpadata/Makefile.toml
+
+[tasks.setup]
+script = '''
+cargo install sqlx-cli --no-default-features --features sqlite
+mkdir -p data output logs
+'''
+
+[tasks.migrate]
+command = "sqlx"
+args = ["migrate", "run"]
+
+[tasks.dev]
+command = "cargo"
+args = ["run"]
+env = { "RUST_LOG" = "debug" }
+
+[tasks.build-release]
+command = "cargo"
+args = ["build", "--release"]
+
+[tasks.test-all]
+command = "cargo"
+args = ["test", "--all"]
+
+[tasks.lint]
+command = "cargo"
+args = ["clippy", "--", "-D", "warnings"]
+
+[tasks.format]
+command = "cargo"
+args = ["fmt"]
+
+[tasks.clean-all]
+script = '''
+cargo clean
+rm -rf data/*.db output/* logs/*
+'''

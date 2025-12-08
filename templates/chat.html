@@ -1,0 +1,172 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>ArpaData</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, sans-serif; }
+        body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); height: 100vh; display: flex; justify-content: center; align-items: center; }
+        .container { width: 90%; max-width: 900px; height: 90vh; background: white; border-radius: 20px; display: flex; flex-direction: column; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; text-align: center; border-radius: 20px 20px 0 0; }
+        .controls { padding: 15px; background: #f9f9f9; display: flex; gap: 10px; }
+        .controls button { padding: 10px 20px; background: #667eea; color: white; border: none; border-radius: 20px; cursor: pointer; }
+        .chat-area { flex: 1; overflow-y: auto; padding: 20px; background: #f5f5f5; }
+        .message { margin-bottom: 15px; display: flex; }
+        .message.user { justify-content: flex-end; }
+        .message.assistant { justify-content: flex-start; }
+        .message-content { max-width: 70%; padding: 12px; border-radius: 18px; }
+        .message.user .message-content { background: #667eea; color: white; }
+        .message.assistant .message-content { background: white; }
+        .input-area { padding: 20px; display: flex; gap: 10px; }
+        #messageInput { flex: 1; padding: 12px; border: 2px solid #ddd; border-radius: 25px; }
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); }
+        .modal-content { background: white; margin: 50px auto; width: 90%; max-width: 900px; border-radius: 15px; max-height: 85vh; display: flex; flex-direction: column; }
+        .modal-header { background: #667eea; color: white; padding: 20px; display: flex; justify-content: space-between; border-radius: 15px 15px 0 0; }
+        .close { color: white; font-size: 28px; cursor: pointer; background: none; border: none; }
+        .search-box { padding: 15px; }
+        .search-box input { width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 10px; }
+        .models-list { flex: 1; overflow-y: auto; padding: 15px; }
+        .model-card { background: #f9f9f9; padding: 20px; margin-bottom: 15px; border-radius: 12px; border: 2px solid #ddd; cursor: pointer; }
+        .model-card:hover { border-color: #667eea; background: #f0f0ff; }
+        .model-title { font-size: 18px; font-weight: bold; color: #333; margin-bottom: 10px; }
+        .model-info { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+        .info-item { background: white; padding: 8px; border-radius: 8px; font-size: 14px; }
+        .info-label { color: #666; font-size: 12px; }
+        .info-value { color: #333; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>ArpaData Chat</h1>
+            <div id="modelInfo">No model loaded</div>
+        </div>
+        <div class="controls">
+            <button onclick="openSearch()">Search Models</button>
+            <button onclick="clearChat()">Clear Chat</button>
+        </div>
+        <div class="chat-area" id="chatArea">
+            <div class="message assistant">
+                <div class="message-content">Click "Search Models" to select an AI model from HuggingFace</div>
+            </div>
+        </div>
+        <div class="input-area">
+            <input type="text" id="messageInput" placeholder="Type message..." onkeypress="handleKey(event)" disabled>
+            <button onclick="sendMsg()" id="sendBtn" disabled>Send</button>
+        </div>
+    </div>
+    <div id="modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Search HuggingFace Models</h2>
+                <button class="close" onclick="closeSearch()">&times;</button>
+            </div>
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="Search: phi, llama, gemma..." onkeyup="search()">
+            </div>
+            <div class="models-list" id="modelsList">Loading...</div>
+        </div>
+    </div>
+    <script>
+        let loaded = false;
+        function openSearch() {
+            document.getElementById('modal').style.display = 'block';
+            loadPopular();
+        }
+        function closeSearch() {
+            document.getElementById('modal').style.display = 'none';
+        }
+        async function loadPopular() {
+            document.getElementById('modelsList').innerHTML = 'Loading...';
+            const res = await fetch('/models/popular');
+            const models = await res.json();
+            showModels(models);
+        }
+        let timer;
+        async function search() {
+            clearTimeout(timer);
+            const q = document.getElementById('searchInput').value.trim();
+            if (q.length < 2) { loadPopular(); return; }
+            document.getElementById('modelsList').innerHTML = 'Searching...';
+            timer = setTimeout(async () => {
+                const res = await fetch('/models/search?q=' + q);
+                const models = await res.json();
+                showModels(models);
+            }, 500);
+        }
+        function showModels(models) {
+            const list = document.getElementById('modelsList');
+            if (!models || models.length === 0) {
+                list.innerHTML = 'No results';
+                return;
+            }
+            list.innerHTML = '';
+            models.forEach(m => {
+                const card = document.createElement('div');
+                card.className = 'model-card';
+                card.innerHTML = 
+                    '<div class="model-title">' + m.name + '</div>' +
+                    '<div class="model-info">' +
+                        '<div class="info-item"><div class="info-label">SIZE</div><div class="info-value">' + m.size_estimate + '</div></div>' +
+                        '<div class="info-item"><div class="info-label">DOWNLOADS</div><div class="info-value">' + (m.downloads || 0).toLocaleString() + '</div></div>' +
+                        '<div class="info-item"><div class="info-label">LIKES</div><div class="info-value">' + (m.likes || 0).toLocaleString() + '</div></div>' +
+                        '<div class="info-item"><div class="info-label">AUTHOR</div><div class="info-value">' + m.author + '</div></div>' +
+                    '</div>' +
+                    '<div style="margin-top:10px;color:#666;">' + (m.description || 'Language model') + '</div>';
+                card.onclick = () => selectModel(m);
+                list.appendChild(card);
+            });
+        }
+        async function selectModel(m) {
+            if (!confirm('Download and load ' + m.name + '?\nSize: ' + m.size_estimate)) return;
+            closeSearch();
+            addMsg('assistant', 'Loading ' + m.name + '...');
+            const res = await fetch('/load_model', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({model_name: m.name})
+            });
+            const result = await res.json();
+            if (result.success) {
+                loaded = true;
+                document.getElementById('messageInput').disabled = false;
+                document.getElementById('sendBtn').disabled = false;
+                document.getElementById('modelInfo').textContent = m.name;
+                addMsg('assistant', 'Model loaded! You can chat now.');
+            } else {
+                addMsg('assistant', 'Error: ' + result.error);
+            }
+        }
+        async function sendMsg() {
+            const input = document.getElementById('messageInput');
+            const msg = input.value.trim();
+            if (!msg) return;
+            addMsg('user', msg);
+            input.value = '';
+            const res = await fetch('/chat', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({message: msg})
+            });
+            const data = await res.json();
+            addMsg('assistant', data.response);
+        }
+        function addMsg(role, content) {
+            const area = document.getElementById('chatArea');
+            const div = document.createElement('div');
+            div.className = 'message ' + role;
+            div.innerHTML = '<div class="message-content">' + content + '</div>';
+            area.appendChild(div);
+            area.scrollTop = area.scrollHeight;
+        }
+        function clearChat() {
+            if (!confirm('Clear?')) return;
+            fetch('/clear', {method: 'POST'});
+            document.getElementById('chatArea').innerHTML = '';
+        }
+        function handleKey(e) {
+            if (e.key === 'Enter') sendMsg();
+        }
+    </script>
+</body>
+</html>

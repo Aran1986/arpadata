@@ -1,0 +1,39 @@
+﻿# اضافه شدن به اول فایل src/generators/code_factory.py
+from src.quality.code_validator import code_validator
+
+# و جایگزین کردن متد _check_quality_advanced با:
+
+def _check_quality_advanced(self, code: str, config: Dict) -> float:
+    language = config['language']
+    
+    # اجرای واقعی کد
+    validation = code_validator.validate_code(code, language)
+    
+    # 50% از نمره = اجرای واقعی
+    execution_score = validation['quality_score'] * 0.5
+    
+    # 30% = تعداد خطوط
+    lines = code.split('\n')
+    line_count = len(lines)
+    min_lines = config['minLines']
+    max_lines = config['maxLines']
+    
+    line_score = 0.0
+    if min_lines <= line_count <= max_lines:
+        line_score = 0.3
+    elif line_count >= min_lines * 0.7:
+        line_score = 0.15
+    
+    # 20% = ساختار
+    structure_score = 0.0
+    if 'def ' in code or 'function' in code:
+        structure_score += 0.1
+    if 'class ' in code:
+        structure_score += 0.05
+    if 'import' in code or 'from' in code:
+        structure_score += 0.05
+    
+    total_score = execution_score + line_score + structure_score
+    
+    # اضافه کردن جزئیات validation
+    return min(total_score, 1.0), validation

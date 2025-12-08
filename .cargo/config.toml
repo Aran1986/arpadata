@@ -1,0 +1,7 @@
+﻿# Location: arpadata/.cargo/config.toml
+
+[build]
+rustflags = ["-C", "target-cpu=native"]
+
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "link-arg=/STACK:8388608"]

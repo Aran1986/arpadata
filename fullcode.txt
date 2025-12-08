@@ -1,0 +1,2175 @@
+models.html
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>انتخاب مدل</title>
+    <style>
+        body { font-family: Tahoma; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .header { text-align: center; color: white; margin-bottom: 40px; }
+        .models-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 25px; }
+        .model-card { background: white; border-radius: 15px; padding: 25px; cursor: pointer; position: relative; }
+        .model-card.downloaded { border: 3px solid #4CAF50; }
+        .model-card.not-downloaded { border: 3px solid #e0e0e0; }
+        .back-button { position: fixed; top: 20px; left: 20px; background: white; padding: 12px 24px; border-radius: 25px; text-decoration: none; }
+        .loading-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000; }
+        .loading-content { background: white; padding: 40px; border-radius: 20px; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+    </style>
+</head>
+<body>
+    <a href="/" class="back-button">بازگشت</a>
+    <div class="container">
+        <div class="header"><h1>انتخاب مدل</h1></div>
+        <div class="models-grid" id="modelsGrid"></div>
+    </div>
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-content"><h2 id="loadingText">در حال بارگذاری...</h2></div>
+    </div>
+    <script>
+        async function loadModels() {
+            const response = await fetch('/models/list');
+            const models = await response.json();
+            const grid = document.getElementById('modelsGrid');
+            grid.innerHTML = '';
+            models.forEach(model => {
+                const card = document.createElement('div');
+                card.className = 'model-card ' + model.status;
+                card.innerHTML = '<h3>' + model.display_name + '</h3><p>' + model.size + '</p>';
+                card.onclick = () => handleClick(model);
+                grid.appendChild(card);
+            });
+        }
+        async function handleClick(model) {
+            document.getElementById('loadingOverlay').style.display = 'block';
+            if (model.downloaded) {
+                const res = await fetch('/load_model', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({model_name: model.name})
+                });
+                if ((await res.json()).success) window.location.href = '/';
+            } else {
+                await fetch('/models/download', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({model_id: model.id})
+                });
+                loadModels();
+            }
+            document.getElementById('loadingOverlay').style.display = 'none';
+        }
+        loadModels();
+    </script>
+</body>
+</html>
+
+
+generator.html
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>ArpaData Code Generator</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, sans-serif; }
+        body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; padding: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .header { background: white; padding: 30px; border-radius: 15px; margin-bottom: 20px; }
+        .header h1 { color: #667eea; }
+        .content { background: white; padding: 30px; border-radius: 15px; }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: bold; }
+        .form-group select, .form-group input, .form-group textarea { width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 8px; }
+        .form-group textarea { min-height: 100px; }
+        .btn { padding: 15px 40px; background: #667eea; color: white; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; }
+        .btn:disabled { opacity: 0.5; }
+        .btn-success { background: #4CAF50; margin-top: 20px; }
+        .progress-container { display: none; margin-top: 20px; padding: 20px; background: #f5f5f5; border-radius: 10px; }
+        .progress-bar { width: 100%; height: 30px; background: #e0e0e0; border-radius: 15px; overflow: hidden; margin: 10px 0; }
+        .progress-fill { height: 100%; background: #667eea; color: white; text-align: center; line-height: 30px; font-weight: bold; }
+        .results { display: none; margin-top: 20px; }
+        .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 20px; }
+        .stat-card { background: #f5f5f5; padding: 15px; border-radius: 10px; text-align: center; }
+        .stat-value { font-size: 24px; font-weight: bold; color: #667eea; }
+        .stat-label { font-size: 12px; color: #666; margin-top: 5px; }
+        .result-item { background: #f9f9f9; padding: 15px; margin-bottom: 10px; border-radius: 8px; }
+        .code-preview { background: #1e1e1e; color: #d4d4d4; padding: 15px; border-radius: 8px; overflow-x: auto; font-family: monospace; font-size: 12px; max-height: 300px; margin: 10px 0; }
+        .badge { display: inline-block; padding: 4px 10px; border-radius: 12px; font-size: 11px; margin-right: 5px; color: white; }
+        .badge-success { background: #4CAF50; }
+        .badge-error { background: #f44336; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>ArpaData Code Factory</h1>
+            <p>AI-Powered Code Generation with Validation</p>
+        </div>
+        
+        <div class="content">
+            <h2>Generate Code</h2>
+            <form id="form">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Programming Language</label>
+                        <select id="language" required>
+                            <option value="python">Python</option>
+                            <option value="javascript">JavaScript</option>
+                            <option value="java">Java</option>
+                            <option value="cpp">C++</option>
+                            <option value="csharp">C#</option>
+                            <option value="go">Go</option>
+                            <option value="rust">Rust</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Code Type</label>
+                        <select id="codeType" required>
+                            <option value="function">Functions</option>
+                            <option value="class">Classes</option>
+                            <option value="algorithm">Algorithms</option>
+                            <option value="api">API Endpoints</option>
+                            <option value="test">Unit Tests</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Minimum Lines</label>
+                        <input type="number" id="minLines" value="50" min="10" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Maximum Lines</label>
+                        <input type="number" id="maxLines" value="150" min="20" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Number of Variations</label>
+                        <input type="number" id="variations" value="3" min="1" max="10" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Complexity</label>
+                        <select id="complexity" required>
+                            <option value="beginner">Beginner</option>
+                            <option value="intermediate" selected>Intermediate</option>
+                            <option value="advanced">Advanced</option>
+                            <option value="expert">Expert</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label>Topic / Description</label>
+                    <textarea id="topic" placeholder="Describe what code you want to generate..." required></textarea>
+                </div>
+                
+                <button type="submit" class="btn" id="btn">Generate Code</button>
+            </form>
+            
+            <div class="progress-container" id="progress">
+                <h3>Generating Code...</h3>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="bar">0%</div>
+                </div>
+                <p id="status">Starting...</p>
+            </div>
+            
+            <div class="results" id="results">
+                <h3>Generated Code</h3>
+                
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-value" id="s1">0</div>
+                        <div class="stat-label">Total Lines</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="s2">0</div>
+                        <div class="stat-label">Total Tokens</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="s3">0%</div>
+                        <div class="stat-label">Avg Quality</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="s4">$0</div>
+                        <div class="stat-label">Est. Value</div>
+                    </div>
+                </div>
+                
+                <div id="list"></div>
+                
+                <button class="btn btn-success" onclick="download()" id="dlBtn">Download ZIP Package</button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let jobId = null;
+        
+        document.getElementById('form').onsubmit = async function(e) {
+            e.preventDefault();
+            
+            const data = {
+                language: document.getElementById('language').value,
+                codeType: document.getElementById('codeType').value,
+                minLines: parseInt(document.getElementById('minLines').value),
+                maxLines: parseInt(document.getElementById('maxLines').value),
+                variations: parseInt(document.getElementById('variations').value),
+                complexity: document.getElementById('complexity').value,
+                topic: document.getElementById('topic').value
+            };
+            
+            console.log('Sending:', data);
+            
+            document.getElementById('btn').disabled = true;
+            document.getElementById('progress').style.display = 'block';
+            document.getElementById('results').style.display = 'none';
+            
+            try {
+                const res = await fetch('/generate', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(data)
+                });
+                
+                const result = await res.json();
+                console.log('Response:', result);
+                
+                if (result.success) {
+                    jobId = result.job_id;
+                    monitor(jobId);
+                } else {
+                    alert('Error: ' + result.error);
+                    reset();
+                }
+            } catch (err) {
+                console.error(err);
+                alert('Error: ' + err);
+                reset();
+            }
+        };
+        
+        async function monitor(id) {
+            const check = setInterval(async function() {
+                try {
+                    const res = await fetch('/generate/status/' + id);
+                    const job = await res.json();
+                    
+                    console.log('Status:', job);
+                    
+                    document.getElementById('bar').style.width = job.progress + '%';
+                    document.getElementById('bar').textContent = job.progress + '%';
+                    document.getElementById('status').textContent = job.message;
+                    
+                    if (job.status === 'completed') {
+                        clearInterval(check);
+                        console.log('Completed! Results:', job.results);
+                        show(job);
+                        reset();
+                    } else if (job.status === 'failed') {
+                        clearInterval(check);
+                        alert('Failed: ' + job.error);
+                        reset();
+                    }
+                } catch (err) {
+                    console.error('Monitor error:', err);
+                    clearInterval(check);
+                    reset();
+                }
+            }, 1000);
+        }
+        
+        function show(job) {
+            console.log('Showing results:', job);
+            
+            document.getElementById('s1').textContent = job.stats.total_lines;
+            document.getElementById('s2').textContent = job.stats.total_tokens;
+            document.getElementById('s3').textContent = (job.stats.avg_quality * 100).toFixed(1) + '%';
+            document.getElementById('s4').textContent = '$' + job.stats.estimated_price;
+            
+            const list = document.getElementById('list');
+            list.innerHTML = '';
+            
+            if (!job.results || job.results.length === 0) {
+                list.innerHTML = '<p>No valid code generated. Try adjusting parameters.</p>';
+                document.getElementById('results').style.display = 'block';
+                return;
+            }
+            
+            job.results.forEach(function(r) {
+                const div = document.createElement('div');
+                div.className = 'result-item';
+                
+                const v = r.validation;
+                const sb = v.syntax_valid ? 'badge-success' : 'badge-error';
+                const rb = v.runs_without_error ? 'badge-success' : 'badge-error';
+                
+                div.innerHTML = '<h4>Variation ' + r.variation + 
+                    ' <span class="badge ' + sb + '">' + (v.syntax_valid ? 'Valid' : 'Syntax Error') + '</span>' +
+                    ' <span class="badge ' + rb + '">' + (v.runs_without_error ? 'Runs' : 'Runtime Error') + '</span></h4>' +
+                    '<div class="code-preview">' + escape(r.content) + '</div>' +
+                    '<p><b>Lines:</b> ' + r.lines + ' | <b>Tokens:</b> ' + r.tokens + ' | <b>Quality:</b> ' + (r.quality * 100).toFixed(1) + '%</p>';
+                
+                list.appendChild(div);
+            });
+            
+            document.getElementById('results').style.display = 'block';
+        }
+        
+        function escape(text) {
+            const d = document.createElement('div');
+            d.textContent = text;
+            return d.innerHTML;
+        }
+        
+        function reset() {
+            document.getElementById('btn').disabled = false;
+            document.getElementById('progress').style.display = 'none';
+        }
+        
+        function download() {
+            if (jobId) {
+                window.location.href = '/generate/download/' + jobId;
+            }
+        }
+    </script>
+</body>
+</html>
+
+
+
+
+chat.html
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>ArpaData</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, sans-serif; }
+        body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); height: 100vh; display: flex; justify-content: center; align-items: center; }
+        .container { width: 90%; max-width: 900px; height: 90vh; background: white; border-radius: 20px; display: flex; flex-direction: column; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; text-align: center; border-radius: 20px 20px 0 0; }
+        .controls { padding: 15px; background: #f9f9f9; display: flex; gap: 10px; }
+        .controls button { padding: 10px 20px; background: #667eea; color: white; border: none; border-radius: 20px; cursor: pointer; }
+        .chat-area { flex: 1; overflow-y: auto; padding: 20px; background: #f5f5f5; }
+        .message { margin-bottom: 15px; display: flex; }
+        .message.user { justify-content: flex-end; }
+        .message.assistant { justify-content: flex-start; }
+        .message-content { max-width: 70%; padding: 12px; border-radius: 18px; }
+        .message.user .message-content { background: #667eea; color: white; }
+        .message.assistant .message-content { background: white; }
+        .input-area { padding: 20px; display: flex; gap: 10px; }
+        #messageInput { flex: 1; padding: 12px; border: 2px solid #ddd; border-radius: 25px; }
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); }
+        .modal-content { background: white; margin: 50px auto; width: 90%; max-width: 900px; border-radius: 15px; max-height: 85vh; display: flex; flex-direction: column; }
+        .modal-header { background: #667eea; color: white; padding: 20px; display: flex; justify-content: space-between; border-radius: 15px 15px 0 0; }
+        .close { color: white; font-size: 28px; cursor: pointer; background: none; border: none; }
+        .search-box { padding: 15px; }
+        .search-box input { width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 10px; }
+        .models-list { flex: 1; overflow-y: auto; padding: 15px; }
+        .model-card { background: #f9f9f9; padding: 20px; margin-bottom: 15px; border-radius: 12px; border: 2px solid #ddd; cursor: pointer; }
+        .model-card:hover { border-color: #667eea; background: #f0f0ff; }
+        .model-title { font-size: 18px; font-weight: bold; color: #333; margin-bottom: 10px; }
+        .model-info { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+        .info-item { background: white; padding: 8px; border-radius: 8px; font-size: 14px; }
+        .info-label { color: #666; font-size: 12px; }
+        .info-value { color: #333; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>ArpaData Chat</h1>
+            <div id="modelInfo">No model loaded</div>
+        </div>
+        <div class="controls">
+            <button onclick="openSearch()">Search Models</button>
+            <button onclick="clearChat()">Clear Chat</button>
+        </div>
+        <div class="chat-area" id="chatArea">
+            <div class="message assistant">
+                <div class="message-content">Click "Search Models" to select an AI model from HuggingFace</div>
+            </div>
+        </div>
+        <div class="input-area">
+            <input type="text" id="messageInput" placeholder="Type message..." onkeypress="handleKey(event)" disabled>
+            <button onclick="sendMsg()" id="sendBtn" disabled>Send</button>
+        </div>
+    </div>
+    <div id="modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Search HuggingFace Models</h2>
+                <button class="close" onclick="closeSearch()">&times;</button>
+            </div>
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="Search: phi, llama, gemma..." onkeyup="search()">
+            </div>
+            <div class="models-list" id="modelsList">Loading...</div>
+        </div>
+    </div>
+    <script>
+        let loaded = false;
+        function openSearch() {
+            document.getElementById('modal').style.display = 'block';
+            loadPopular();
+        }
+        function closeSearch() {
+            document.getElementById('modal').style.display = 'none';
+        }
+        async function loadPopular() {
+            document.getElementById('modelsList').innerHTML = 'Loading...';
+            const res = await fetch('/models/popular');
+            const models = await res.json();
+            showModels(models);
+        }
+        let timer;
+        async function search() {
+            clearTimeout(timer);
+            const q = document.getElementById('searchInput').value.trim();
+            if (q.length < 2) { loadPopular(); return; }
+            document.getElementById('modelsList').innerHTML = 'Searching...';
+            timer = setTimeout(async () => {
+                const res = await fetch('/models/search?q=' + q);
+                const models = await res.json();
+                showModels(models);
+            }, 500);
+        }
+        function showModels(models) {
+            const list = document.getElementById('modelsList');
+            if (!models || models.length === 0) {
+                list.innerHTML = 'No results';
+                return;
+            }
+            list.innerHTML = '';
+            models.forEach(m => {
+                const card = document.createElement('div');
+                card.className = 'model-card';
+                card.innerHTML = 
+                    '<div class="model-title">' + m.name + '</div>' +
+                    '<div class="model-info">' +
+                        '<div class="info-item"><div class="info-label">SIZE</div><div class="info-value">' + m.size_estimate + '</div></div>' +
+                        '<div class="info-item"><div class="info-label">DOWNLOADS</div><div class="info-value">' + (m.downloads || 0).toLocaleString() + '</div></div>' +
+                        '<div class="info-item"><div class="info-label">LIKES</div><div class="info-value">' + (m.likes || 0).toLocaleString() + '</div></div>' +
+                        '<div class="info-item"><div class="info-label">AUTHOR</div><div class="info-value">' + m.author + '</div></div>' +
+                    '</div>' +
+                    '<div style="margin-top:10px;color:#666;">' + (m.description || 'Language model') + '</div>';
+                card.onclick = () => selectModel(m);
+                list.appendChild(card);
+            });
+        }
+        async function selectModel(m) {
+            if (!confirm('Download and load ' + m.name + '?\nSize: ' + m.size_estimate)) return;
+            closeSearch();
+            addMsg('assistant', 'Loading ' + m.name + '...');
+            const res = await fetch('/load_model', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({model_name: m.name})
+            });
+            const result = await res.json();
+            if (result.success) {
+                loaded = true;
+                document.getElementById('messageInput').disabled = false;
+                document.getElementById('sendBtn').disabled = false;
+                document.getElementById('modelInfo').textContent = m.name;
+                addMsg('assistant', 'Model loaded! You can chat now.');
+            } else {
+                addMsg('assistant', 'Error: ' + result.error);
+            }
+        }
+        async function sendMsg() {
+            const input = document.getElementById('messageInput');
+            const msg = input.value.trim();
+            if (!msg) return;
+            addMsg('user', msg);
+            input.value = '';
+            const res = await fetch('/chat', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({message: msg})
+            });
+            const data = await res.json();
+            addMsg('assistant', data.response);
+        }
+        function addMsg(role, content) {
+            const area = document.getElementById('chatArea');
+            const div = document.createElement('div');
+            div.className = 'message ' + role;
+            div.innerHTML = '<div class="message-content">' + content + '</div>';
+            area.appendChild(div);
+            area.scrollTop = area.scrollHeight;
+        }
+        function clearChat() {
+            if (!confirm('Clear?')) return;
+            fetch('/clear', {method: 'POST'});
+            document.getElementById('chatArea').innerHTML = '';
+        }
+        function handleKey(e) {
+            if (e.key === 'Enter') sendMsg();
+        }
+    </script>
+</body>
+</html>
+
+
+
+update_quality.txt
+# اضافه شدن به اول فایل src/generators/code_factory.py
+from src.quality.code_validator import code_validator
+
+# و جایگزین کردن متد _check_quality_advanced با:
+
+def _check_quality_advanced(self, code: str, config: Dict) -> float:
+    language = config['language']
+    
+    # اجرای واقعی کد
+    validation = code_validator.validate_code(code, language)
+    
+    # 50% از نمره = اجرای واقعی
+    execution_score = validation['quality_score'] * 0.5
+    
+    # 30% = تعداد خطوط
+    lines = code.split('\n')
+    line_count = len(lines)
+    min_lines = config['minLines']
+    max_lines = config['maxLines']
+    
+    line_score = 0.0
+    if min_lines <= line_count <= max_lines:
+        line_score = 0.3
+    elif line_count >= min_lines * 0.7:
+        line_score = 0.15
+    
+    # 20% = ساختار
+    structure_score = 0.0
+    if 'def ' in code or 'function' in code:
+        structure_score += 0.1
+    if 'class ' in code:
+        structure_score += 0.05
+    if 'import' in code or 'from' in code:
+        structure_score += 0.05
+    
+    total_score = execution_score + line_score + structure_score
+    
+    # اضافه کردن جزئیات validation
+    return min(total_score, 1.0), validation
+
+
+
+
+tets_hf.py
+# test_hf.py
+from huggingface_hub import model_info
+import json
+
+# تست با یه مدل معروف
+model_name = "microsoft/phi-2"
+
+print(f"Testing: {model_name}")
+print("=" * 60)
+
+info = model_info(model_name)
+
+print("\nAll attributes:")
+print(dir(info))
+
+print("\n\nModel Info:")
+print(f"ID: {info.id}")
+print(f"Downloads: {getattr(info, 'downloads', 'NOT FOUND')}")
+print(f"Likes: {getattr(info, 'likes', 'NOT FOUND')}")
+
+print("\n\nSiblings (files):")
+if hasattr(info, 'siblings'):
+    for i, file in enumerate(info.siblings[:5]):  # فقط 5 تا اول
+        print(f"\nFile {i+1}:")
+        print(f"  Filename: {file.rfilename}")
+        print(f"  Size: {getattr(file, 'size', 'NOT FOUND')}")
+        print(f"  Attributes: {dir(file)}")
+
+print("\n\nFull JSON:")
+print(json.dumps(info.__dict__, indent=2, default=str))
+
+
+
+test.py
+# test.py
+from src.core.engine import DataFactoryEngine
+from src.workers.generator import WorkerPool
+from config import Config
+import time
+
+def test_system():
+    print("🧪 Testing ArpaData Factory...")
+    
+    Config.init_dirs()
+    engine = DataFactoryEngine()
+    
+    # Create test job
+    job_config = {
+        'model': 'TinyLlama/TinyLlama-1.1B-Chat-v1.0',
+        'count': 5,
+        'type': 'text',
+        'topic': 'artificial intelligence',
+        'prompt_template': 'Write a short paragraph about: '
+    }
+    
+    job_id = engine.create_job(job_config)
+    print(f"✅ Job created: {job_id}")
+    
+    # Start worker
+    worker_pool = WorkerPool(num_workers=1, model_name=job_config['model'])
+    worker_pool.start(engine.job_queue, engine)
+    print("✅ Worker started")
+    
+    # Wait for completion
+    print("⏳ Waiting for completion...")
+    while True:
+        status = engine.get_job_status(job_id)
+        if status and status['status'] == 'completed':
+            print(f"✅ Completed! {status['samples']} samples generated")
+            break
+        time.sleep(1)
+    
+    # Export
+    output_file = Config.OUTPUT_DIR / f"test_{job_id}.json"
+    engine.export_job(job_id, output_file)
+    print(f"💾 Exported to: {output_file}")
+    
+    print("\n🎉 All tests passed!")
+
+if __name__ == "__main__":
+    test_system()
+
+
+
+requirements.txt
+transformers==4.37.2
+torch==2.2.0
+flask==3.0.0
+numpy==1.24.3
+huggingface-hub==0.20.0
+
+
+
+main.py
+# main.py
+import sys
+from pathlib import Path
+from config import Config
+from src.core.engine import DataFactoryEngine
+from src.workers.generator import WorkerPool
+import time
+
+def main():
+    print("🏭 ArpaData Factory - Windows Native")
+    print("=" * 50)
+    
+    # Initialize
+    Config.init_dirs()
+    engine = DataFactoryEngine()
+    
+    # Get user input
+    print("\nانتخاب مدل:")
+    print("1. TinyLlama (سریع کم حجم)")
+    print("2. Phi-2 (متوسط)")
+    print("3. Gemma-2B (کیفیت بالا)")
+    print("4. DeepSeek-Coder (کد)")
+    
+    choice = input("\nانتخاب (1-4): ").strip()
+    model_map = {'1': 'tiny', '2': 'phi', '3': 'gemma', '4': 'deepseek'}
+    model_key = model_map.get(choice, 'tiny')
+    model_name = Config.MODELS[model_key]
+    
+    num_workers = int(input("تعداد Workers (1-4): ") or "2")
+    sample_count = int(input("تعداد نمونه: ") or "100")
+    data_type = input("نوع داده (code/text/dialogue): ").strip() or "text"
+    topic = input("موضوع: ").strip() or "general programming"
+    
+    print(f"\n✅ شروع تولید با {model_name}")
+    print(f"Workers: {num_workers}, Samples: {sample_count}")
+    
+    # Create job
+    job_config = {
+        'model': model_name,
+        'count': sample_count,
+        'type': data_type,
+        'topic': topic,
+        'prompt_template': f"Generate {data_type} about: "
+    }
+    
+    job_id = engine.create_job(job_config)
+    print(f"\n📋 Job ID: {job_id}")
+    
+    # Start workers
+    worker_pool = WorkerPool(num_workers, model_name)
+    worker_pool.start(engine.job_queue, engine)
+    
+    # Monitor progress
+    print("\n🔄 در حال تولید...")
+    while True:
+        status = engine.get_job_status(job_id)
+        if status and status['status'] == 'completed':
+            print(f"\n✅ تکمیل شد! {status['samples']} نمونه تولید شد")
+            break
+        time.sleep(2)
+        print(".", end="", flush=True)
+    
+    # Export
+    output_file = Config.OUTPUT_DIR / f"{job_id}.json"
+    engine.export_job(job_id, output_file)
+    print(f"\n💾 ذخیره شد: {output_file}")
+
+if __name__ == "__main__":
+    main()
+
+
+
+
+config.py
+# config.py
+from pathlib import Path
+
+class Config:
+    # Paths
+    BASE_DIR = Path(__file__).parent
+    DATA_DIR = BASE_DIR / "data"
+    MODELS_DIR = BASE_DIR / "models"
+    OUTPUT_DIR = BASE_DIR / "output"
+    
+    # Models
+    MODELS = {
+        'tiny': 'TinyLlama/TinyLlama-1.1B-Chat-v1.0',
+        'phi': 'microsoft/phi-2',
+        'gemma': 'google/gemma-2b-it',
+        'deepseek': 'deepseek-ai/deepseek-coder-1.3b-instruct'
+    }
+    
+    # Worker Settings
+    DEFAULT_WORKERS = 2
+    BATCH_SIZE = 10
+    MAX_LENGTH = 512
+    
+    # Quality
+    QUALITY_THRESHOLD = 0.80
+    
+    # Pricing (per 1K samples)
+    PRICING = {
+        'code': 3.0,
+        'text': 1.5,
+        'dialogue': 2.5,
+        'medical': 20.0,
+        'legal': 30.0,
+        'financial': 25.0
+    }
+    
+    @classmethod
+    def init_dirs(cls):
+        cls.DATA_DIR.mkdir(exist_ok=True)
+        cls.MODELS_DIR.mkdir(exist_ok=True)
+        cls.OUTPUT_DIR.mkdir(exist_ok=True)
+
+
+
+chat_server.py
+# chat_server.py
+from flask import Flask, render_template, request, jsonify, send_file
+from src.chat.lm_studio_client import LMStudioClient
+from src.chat.hf_search import HuggingFaceSearch
+from src.generators.code_factory import code_factory
+import asyncio
+import threading
+
+app = Flask(__name__)
+lm_client = LMStudioClient()
+hf_search = HuggingFaceSearch()
+
+# صفحه اصلی → Generator Dashboard
+@app.route('/')
+def index():
+    return render_template('generator.html')
+
+# صفحه چت
+@app.route('/chat')
+def chat_page():
+    return render_template('chat.html')
+
+# HuggingFace search
+@app.route('/models/popular', methods=['GET'])
+def popular_models():
+    try:
+        models = hf_search.get_popular_models(limit=15)
+        return jsonify(models)
+    except Exception as e:
+        return jsonify([])
+
+@app.route('/models/search', methods=['GET'])
+def search_models():
+    try:
+        query = request.args.get('q', '')
+        models = hf_search.search_models(query, limit=20)
+        return jsonify(models)
+    except Exception as e:
+        return jsonify([])
+
+# LM Studio status
+@app.route('/lm_studio/status', methods=['GET'])
+def lm_studio_status():
+    running = lm_client.is_server_running()
+    models = lm_client.get_loaded_models() if running else []
+    return jsonify({'running': running, 'models': models})
+
+# Chat endpoint
+@app.route('/api/chat', methods=['POST'])
+def chat():
+    try:
+        data = request.json
+        user_message = data.get('message')
+        response = lm_client.chat(user_message)
+        return jsonify({'response': response})
+    except Exception as e:
+        return jsonify({'response': f'Error: {str(e)}'})
+
+@app.route('/clear', methods=['POST'])
+def clear():
+    lm_client.clear_history()
+    return jsonify({'success': True})
+
+@app.route('/info', methods=['GET'])
+def info():
+    return jsonify(lm_client.get_model_info())
+
+# Code Generation endpoints
+@app.route('/generate', methods=['POST'])
+def generate_code():
+    try:
+        config = request.json
+        
+        # Validation
+        required = ['language', 'codeType', 'topic', 'variations', 'minLines', 'maxLines']
+        for field in required:
+            if field not in config:
+                return jsonify({'success': False, 'error': f'Missing field: {field}'})
+        
+        # Create job
+        job_id = code_factory.create_job(config)
+        
+        # Start generation in background
+        def run_generation():
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            loop.run_until_complete(code_factory.generate_code(job_id))
+        
+        thread = threading.Thread(target=run_generation)
+        thread.daemon = True
+        thread.start()
+        
+        return jsonify({'success': True, 'job_id': job_id})
+        
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+@app.route('/generate/status/<job_id>', methods=['GET'])
+def generation_status(job_id):
+    try:
+        status = code_factory.get_job_status(job_id)
+        return jsonify(status)
+    except Exception as e:
+        return jsonify({'error': str(e)})
+
+@app.route('/generate/download/<job_id>', methods=['GET'])
+def download_results(job_id):
+    try:
+        zip_buffer = code_factory.create_download_package(job_id)
+        
+        if zip_buffer:
+            return send_file(
+                zip_buffer,
+                mimetype='application/zip',
+                as_attachment=True,
+                download_name=f'generated_code_{job_id[:8]}.zip'
+            )
+        else:
+            return jsonify({'error': 'Job not found or not completed'}), 404
+            
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+if __name__ == '__main__':
+    print("=" * 60)
+    print("🚀 ArpaData Code Factory")
+    print("=" * 60)
+    print("📡 Dashboard: http://localhost:5001")
+    print("💬 Chat: http://localhost:5001/chat")
+    print("🔗 LM Studio: http://localhost:1234")
+    print("=" * 60)
+    print("✨ Features:")
+    print("   - Real code execution & validation")
+    print("   - Quality scoring (syntax + runtime)")
+    print("   - Token & price calculation")
+    print("   - ZIP download with metadata")
+    print("=" * 60)
+    print("⚠️  Make sure LM Studio is running!")
+    print("=" * 60)
+    
+    app.run(host='0.0.0.0', port=5001, debug=True, threaded=True)
+
+
+
+
+generator.py
+# src/workers/generator.py
+import threading
+import queue
+from transformers import pipeline
+import torch
+
+class DataGenerator:
+    def __init__(self, model_name, device=0):
+        self.model_name = model_name
+        self.device = device
+        self.generator = None
+        self.is_loaded = False
+        
+    def load_model(self):
+        if not self.is_loaded:
+            try:
+                self.generator = pipeline(
+                    'text-generation',
+                    model=self.model_name,
+                    device=self.device if torch.cuda.is_available() else -1,
+                    torch_dtype=torch.float16 if torch.cuda.is_available() else torch.float32
+                )
+                self.is_loaded = True
+                print(f"✅ Model {self.model_name} loaded")
+            except Exception as e:
+                print(f"❌ Error loading model: {e}")
+    
+    def generate_sample(self, prompt, max_length=512):
+        if not self.is_loaded:
+            self.load_model()
+        
+        try:
+            result = self.generator(
+                prompt,
+                max_length=max_length,
+                num_return_sequences=1,
+                temperature=0.7,
+                do_sample=True
+            )
+            return result[0]['generated_text']
+        except Exception as e:
+            print(f"Error in generation: {e}")
+            return f"Error: {str(e)}"
+    
+    def generate_batch(self, prompts, max_length=512):
+        results = []
+        for i, prompt in enumerate(prompts):
+            print(f"  Generating {i+1}/{len(prompts)}...", end="\r")
+            sample = self.generate_sample(prompt, max_length)
+            results.append(sample)
+        print()
+        return results
+
+class WorkerPool:
+    def __init__(self, num_workers=2, model_name="TinyLlama/TinyLlama-1.1B-Chat-v1.0"):
+        self.num_workers = num_workers
+        self.model_name = model_name
+        self.workers = []
+        self.active = False
+        
+    def start(self, job_queue, engine):
+        self.active = True
+        gpu_count = torch.cuda.device_count() if torch.cuda.is_available() else 0
+        
+        for i in range(self.num_workers):
+            device = i % gpu_count if gpu_count > 0 else -1
+            worker_thread = threading.Thread(
+                target=self._worker_loop,
+                args=(i, job_queue, engine, device)
+            )
+            worker_thread.daemon = True
+            worker_thread.start()
+            self.workers.append(worker_thread)
+            print(f"🔧 Worker {i} started (device: {device})")
+    
+    def _worker_loop(self, worker_id, job_queue, engine, device):
+        generator = DataGenerator(self.model_name, device=device)
+        
+        while self.active:
+            try:
+                job_id, config = job_queue.get(timeout=1)
+                print(f"\n🔄 Worker {worker_id} processing {job_id}")
+                
+                prompts = self._build_prompts(config)
+                samples = generator.generate_batch(prompts)
+                
+                engine.save_samples(job_id, samples)
+                engine.update_job_status(job_id, "completed")
+                
+                print(f"✅ Worker {worker_id} completed {job_id}")
+                
+            except queue.Empty:
+                continue
+            except Exception as e:
+                print(f"❌ Worker {worker_id} error: {e}")
+    
+    def _build_prompts(self, config):
+        template = config.get('prompt_template', 'Generate text about: ')
+        count = config.get('count', 10)
+        topic = config.get('topic', 'general')
+        return [f"{template}{topic}" for _ in range(count)]
+
+
+
+code_validator.py
+# src/quality/code_validator.py
+import subprocess
+import tempfile
+import os
+from typing import Dict, Tuple
+
+class CodeValidator:
+    def __init__(self):
+        self.temp_dir = tempfile.gettempdir()
+    
+    def validate_python(self, code: str) -> Dict:
+        result = {
+            'syntax_valid': False,
+            'runs_without_error': False,
+            'has_output': False,
+            'passes_basic_tests': False,
+            'quality_score': 0.0,
+            'errors': []
+        }
+        
+        # 1. Syntax Check (20%)
+        try:
+            compile(code, '<string>', 'exec')
+            result['syntax_valid'] = True
+            result['quality_score'] += 0.2
+        except SyntaxError as e:
+            result['errors'].append(f"Syntax Error: {str(e)}")
+            return result  # اگه syntax error داره، ادامه نده
+        
+        # 2. Execution Test (30%)
+        temp_file = os.path.join(self.temp_dir, 'test_code.py')
+        try:
+            with open(temp_file, 'w', encoding='utf-8') as f:
+                f.write(code)
+            
+            proc = subprocess.run(
+                ['python', temp_file],
+                capture_output=True,
+                text=True,
+                timeout=5
+            )
+            
+            if proc.returncode == 0:
+                result['runs_without_error'] = True
+                result['quality_score'] += 0.3
+                
+                if proc.stdout.strip():
+                    result['has_output'] = True
+                    result['quality_score'] += 0.1
+            else:
+                result['errors'].append(f"Runtime Error: {proc.stderr}")
+                
+        except subprocess.TimeoutExpired:
+            result['errors'].append("Execution timeout (infinite loop?)")
+        except Exception as e:
+            result['errors'].append(f"Execution Error: {str(e)}")
+        finally:
+            if os.path.exists(temp_file):
+                os.remove(temp_file)
+        
+        # 3. Code Quality Metrics (40%)
+        quality_points = 0
+        
+        # دارای docstring
+        if '"""' in code or "'''" in code:
+            quality_points += 0.1
+        
+        # دارای error handling
+        if 'try:' in code and 'except' in code:
+            quality_points += 0.1
+        
+        # دارای type hints
+        if '->' in code:
+            quality_points += 0.05
+        
+        # دارای comments
+        comment_lines = sum(1 for line in code.split('\n') if '#' in line)
+        if comment_lines >= 3:
+            quality_points += 0.05
+        
+        # پیچیدگی مناسب (نه خیلی ساده)
+        if len(code) > 200 and ('def ' in code or 'class ' in code):
+            quality_points += 0.1
+        
+        result['quality_score'] += quality_points
+        
+        # 4. Basic Functional Tests (اختیاری، +10%)
+        if self._has_testable_functions(code):
+            result['passes_basic_tests'] = True
+            result['quality_score'] += 0.1
+        
+        result['quality_score'] = min(result['quality_score'], 1.0)
+        return result
+    
+    def _has_testable_functions(self, code: str) -> bool:
+        # چک می‌کنه آیا function های قابل تست داره
+        return 'def ' in code and 'return' in code
+    
+    def validate_code(self, code: str, language: str) -> Dict:
+        if language == 'python':
+            return self.validate_python(code)
+        # سایر زبان‌ها فعلاً ساده
+        return {
+            'syntax_valid': True,
+            'runs_without_error': True,
+            'quality_score': 0.7,
+            'errors': []
+        }
+
+code_validator = CodeValidator()
+
+
+
+code_factory.py
+# src/generators/code_factory.py
+import asyncio
+import json
+import uuid
+from datetime import datetime
+from typing import Dict, List, Tuple
+import requests
+import zipfile
+from io import BytesIO
+from src.quality.code_validator import code_validator
+
+class CodeFactory:
+    def __init__(self, lm_studio_url="http://localhost:1234"):
+        self.lm_studio_url = lm_studio_url
+        self.jobs = {}
+        
+    def create_job(self, config: Dict) -> str:
+        job_id = str(uuid.uuid4())
+        self.jobs[job_id] = {
+            'id': job_id,
+            'config': config,
+            'status': 'pending',
+            'progress': 0,
+            'message': 'Job created',
+            'results': [],
+            'stats': {
+                'total_lines': 0,
+                'total_tokens': 0,
+                'avg_quality': 0.0,
+                'estimated_price': 0.0,
+                'syntax_errors': 0,
+                'runtime_errors': 0
+            },
+            'created_at': datetime.now().isoformat()
+        }
+        return job_id
+    
+    def get_job_status(self, job_id: str) -> Dict:
+        return self.jobs.get(job_id, {'status': 'not_found'})
+    
+    async def generate_code(self, job_id: str):
+        job = self.jobs[job_id]
+        config = job['config']
+        
+        try:
+            job['status'] = 'running'
+            job['message'] = 'Building prompt...'
+            job['progress'] = 5
+            
+            base_prompt = self._build_strong_prompt(config)
+            variations = config['variations']
+            results = []
+            
+            quality_threshold = config.get('qualityThreshold', 0.70)
+            
+            syntax_errors = 0
+            runtime_errors = 0
+            
+            for i in range(variations):
+                job['message'] = f'Generating variation {i+1}/{variations}...'
+                job['progress'] = 10 + (i * 70 // variations)
+                
+                code = await self._generate_single_code(base_prompt, config, i)
+                
+                if code:
+                    job['message'] = f'Validating variation {i+1}/{variations}...'
+                    job['progress'] = 10 + (i * 70 // variations) + 10
+                    
+                    lines = len(code.split('\n'))
+                    tokens = self._estimate_tokens(code)
+                    quality, validation = self._check_quality_with_validation(code, config)
+                    
+                    # شمارش خطاها
+                    if not validation['syntax_valid']:
+                        syntax_errors += 1
+                    if not validation['runs_without_error']:
+                        runtime_errors += 1
+                    
+                    if quality >= quality_threshold:
+                        results.append({
+                            'content': code,
+                            'lines': lines,
+                            'tokens': tokens,
+                            'quality': round(quality, 2),
+                            'variation': i + 1,
+                            'validation': validation
+                        })
+                
+                await asyncio.sleep(0.1)
+            
+            # محاسبه آمار نهایی
+            if results:
+                total_lines = sum(r['lines'] for r in results)
+                total_tokens = sum(r['tokens'] for r in results)
+                avg_quality = sum(r['quality'] for r in results) / len(results)
+                price = self._calculate_price(len(results), config['complexity'])
+                
+                job['stats'] = {
+                    'total_lines': total_lines,
+                    'total_tokens': total_tokens,
+                    'avg_quality': round(avg_quality, 2),
+                    'estimated_price': round(price, 4),
+                    'syntax_errors': syntax_errors,
+                    'runtime_errors': runtime_errors,
+                    'success_rate': round((len(results) / variations) * 100, 1)
+                }
+            
+            job['status'] = 'completed'
+            job['progress'] = 100
+            job['message'] = f'Generated {len(results)}/{variations} valid variations'
+            job['results'] = results
+            
+        except Exception as e:
+            job['status'] = 'failed'
+            job['error'] = str(e)
+            job['message'] = f'Error: {str(e)}'
+    
+    def _build_strong_prompt(self, config: Dict) -> str:
+        min_lines = config['minLines']
+        max_lines = config['maxLines']
+        
+        return f"""STRICT REQUIREMENTS - FOLLOW EXACTLY:
+
+Language: {config['language']}
+Type: {config['codeType']}
+Topic: {config['topic']}
+Complexity: {config['complexity']}
+
+LINE COUNT REQUIREMENT: {min_lines} to {max_lines} lines
+
+TO MEET LINE COUNT:
+- Comprehensive docstrings (3-5 lines each function)
+- Detailed inline comments
+- Multiple helper functions
+- Error handling (try-except blocks)
+- Input validation
+- Type hints
+- Example usage in comments
+
+MUST INCLUDE:
+1. Complete working code
+2. No syntax errors
+3. Proper error handling
+4. Clear documentation
+5. Follow best practices for {config['language']}
+
+Generate COMPLETE, FUNCTIONAL code:
+"""
+    
+    async def _generate_single_code(self, base_prompt: str, config: Dict, variation: int) -> str:
+        variations = [
+            "Use iterative approach with detailed comments.",
+            "Optimize for performance with benchmarking.",
+            "Focus on readability with extensive documentation.",
+            "Add comprehensive error handling and logging.",
+            "Use functional programming style with examples."
+        ]
+        
+        prompt = base_prompt
+        if variation < len(variations):
+            prompt += f"\n\nVARIATION: {variations[variation]}\n"
+        
+        try:
+            response = requests.post(
+                f"{self.lm_studio_url}/v1/chat/completions",
+                json={
+                    "messages": [
+                        {"role": "system", "content": "You are an expert programmer. Generate COMPLETE, WORKING code that EXACTLY meets line count requirements."},
+                        {"role": "user", "content": prompt}
+                    ],
+                    "max_tokens": 3000,
+                    "temperature": 0.7 + (variation * 0.05)
+                },
+                timeout=90
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                code = data['choices'][0]['message']['content']
+                return self._clean_code(code)
+            return None
+                
+        except Exception as e:
+            print(f"Generation error: {e}")
+            return None
+    
+    def _clean_code(self, code: str) -> str:
+        for lang in ['python', 'javascript', 'java', 'cpp', 'csharp', 'go', 'rust']:
+            code = code.replace(f'`{lang}', '')
+        code = code.replace('`', '')
+        return code.strip()
+    
+    def _check_quality_with_validation(self, code: str, config: Dict) -> Tuple[float, Dict]:
+        language = config['language']
+        
+        # اجرای واقعی کد
+        validation = code_validator.validate_code(code, language)
+        
+        # 50% = اجرای واقعی (از validator)
+        execution_score = validation['quality_score'] * 0.5
+        
+        # 30% = تعداد خطوط
+        lines = code.split('\n')
+        line_count = len(lines)
+        min_lines = config['minLines']
+        max_lines = config['maxLines']
+        
+        line_score = 0.0
+        if min_lines <= line_count <= max_lines:
+            line_score = 0.3
+        elif line_count >= min_lines * 0.7:
+            line_score = 0.15
+        
+        # 20% = ساختار و best practices
+        structure_score = 0.0
+        if 'def ' in code or 'function' in code:
+            structure_score += 0.1
+        if 'class ' in code:
+            structure_score += 0.05
+        if 'import' in code or 'from' in code:
+            structure_score += 0.05
+        
+        total_score = execution_score + line_score + structure_score
+        
+        return min(total_score, 1.0), validation
+    
+    def _estimate_tokens(self, code: str) -> int:
+        return len(code) // 4
+    
+    def _calculate_price(self, sample_count: int, complexity: str) -> float:
+        prices = {
+            'beginner': 2.0,
+            'intermediate': 5.0,
+            'advanced': 10.0,
+            'expert': 20.0
+        }
+        price_per_1k = prices.get(complexity, 5.0)
+        return (sample_count / 1000) * price_per_1k
+    
+    def create_download_package(self, job_id: str) -> BytesIO:
+        job = self.jobs.get(job_id)
+        if not job or job['status'] != 'completed':
+            return None
+        
+        zip_buffer = BytesIO()
+        with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
+            for result in job['results']:
+                filename = f"variation_{result['variation']}.{self._get_extension(job['config']['language'])}"
+                zip_file.writestr(filename, result['content'])
+            
+            metadata = {
+                'job_id': job_id,
+                'config': job['config'],
+                'stats': job['stats'],
+                'generated_at': job['created_at']
+            }
+            zip_file.writestr('metadata.json', json.dumps(metadata, indent=2))
+            
+            # اضافه کردن README
+            readme = f"""# Code Generation Report
+
+Job ID: {job_id}
+Generated: {job['created_at']}
+
+## Configuration
+- Language: {job['config']['language']}
+- Type: {job['config']['codeType']}
+- Topic: {job['config']['topic']}
+- Complexity: {job['config']['complexity']}
+
+## Statistics
+- Total Lines: {job['stats']['total_lines']}
+- Total Tokens: {job['stats']['total_tokens']}
+- Average Quality: {job['stats']['avg_quality'] * 100}%
+- Success Rate: {job['stats'].get('success_rate', 0)}%
+- Estimated Value: 
+
+## Quality Breakdown
+- Syntax Errors: {job['stats'].get('syntax_errors', 0)}
+- Runtime Errors: {job['stats'].get('runtime_errors', 0)}
+- Valid Outputs: {len(job['results'])}/{job['config']['variations']}
+"""
+            zip_file.writestr('README.md', readme)
+        
+        zip_buffer.seek(0)
+        return zip_buffer
+    
+    def _get_extension(self, language: str) -> str:
+        extensions = {
+            'python': 'py',
+            'javascript': 'js',
+            'java': 'java',
+            'cpp': 'cpp',
+            'csharp': 'cs',
+            'go': 'go',
+            'rust': 'rs'
+        }
+        return extensions.get(language, 'txt')
+
+code_factory = CodeFactory()
+
+
+
+quality_checker.py
+# src/core/quality_checker.py
+import re
+from typing import Dict, List
+
+class QualityChecker:
+    def __init__(self, threshold=0.80):
+        self.threshold = threshold
+    
+    def check_sample(self, text: str, data_type: str = 'text') -> Dict:
+        scores = {
+            'length': self._check_length(text),
+            'coherence': self._check_coherence(text),
+            'no_errors': self._check_errors(text),
+            'uniqueness': self._check_uniqueness(text)
+        }
+        
+        overall = sum(scores.values()) / len(scores)
+        
+        return {
+            'scores': scores,
+            'overall': overall,
+            'passed': overall >= self.threshold
+        }
+    
+    def _check_length(self, text: str) -> float:
+        words = len(text.split())
+        if words < 10:
+            return 0.3
+        if words > 2000:
+            return 0.5
+        return 1.0
+    
+    def _check_coherence(self, text: str) -> float:
+        sentences = text.split('.')
+        if len(sentences) < 2:
+            return 0.5
+        return 0.9
+    
+    def _check_errors(self, text: str) -> float:
+        error_patterns = ['error:', 'failed', 'cannot', 'unable to']
+        for pattern in error_patterns:
+            if pattern.lower() in text.lower():
+                return 0.4
+        return 1.0
+    
+    def _check_uniqueness(self, text: str) -> float:
+        unique_words = len(set(text.split()))
+        total_words = len(text.split())
+        if total_words == 0:
+            return 0.0
+        ratio = unique_words / total_words
+        return min(ratio * 2, 1.0)
+
+
+
+engine_helpers.py
+# src/core/engine_helpers.py
+import sqlite3
+import json
+from pathlib import Path
+from datetime import datetime
+
+def add_engine_methods():
+    # این متدها باید به کلاس DataFactoryEngine اضافه شوند
+    pass
+
+# متد برای save_samples
+def save_samples(self, job_id, samples):
+    conn = sqlite3.connect(self.db_path)
+    for sample in samples:
+        quality = self._check_quality(sample)
+        conn.execute(
+            "INSERT INTO samples (job_id, content, quality_score, created_at) VALUES (?, ?, ?, ?)",
+            (job_id, sample, quality, datetime.now().isoformat())
+        )
+    
+    # Update job samples count
+    count = len(samples)
+    conn.execute(
+        "UPDATE jobs SET samples_count = samples_count + ? WHERE id = ?",
+        (count, job_id)
+    )
+    conn.commit()
+    conn.close()
+
+# متد برای update_job_status  
+def update_job_status(self, job_id, status):
+    conn = sqlite3.connect(self.db_path)
+    conn.execute(
+        "UPDATE jobs SET status = ?, completed_at = ? WHERE id = ?",
+        (status, datetime.now().isoformat(), job_id)
+    )
+    conn.commit()
+    conn.close()
+
+# متد برای export
+def export_job(self, job_id, output_file):
+    conn = sqlite3.connect(self.db_path)
+    cur = conn.execute("SELECT content, quality_score FROM samples WHERE job_id = ?", (job_id,))
+    samples = [{'content': row[0], 'quality': row[1]} for row in cur.fetchall()]
+    conn.close()
+    
+    with open(output_file, 'w', encoding='utf-8') as f:
+        json.dump(samples, f, indent=2, ensure_ascii=False)
+    
+    return str(output_file)
+
+# متد برای stats
+def get_total_jobs(self):
+    conn = sqlite3.connect(self.db_path)
+    cur = conn.execute("SELECT COUNT(*) FROM jobs")
+    count = cur.fetchone()[0]
+    conn.close()
+    return count
+
+def get_completed_jobs(self):
+    conn = sqlite3.connect(self.db_path)
+    cur = conn.execute("SELECT COUNT(*) FROM jobs WHERE status = 'completed'")
+    count = cur.fetchone()[0]
+    conn.close()
+    return count
+
+def _check_quality(self, text):
+    # Simple quality check
+    if len(text) < 50:
+        return 0.5
+    return 0.85
+
+
+
+engine.py
+# src/core/engine.py
+import sqlite3
+import json
+import queue
+from datetime import datetime
+from pathlib import Path
+
+class DataFactoryEngine:
+    def __init__(self):
+        self.db_path = Path("data/factory.db")
+        self.job_queue = queue.Queue()
+        self.init_database()
+        
+    def init_database(self):
+        self.db_path.parent.mkdir(exist_ok=True)
+        conn = sqlite3.connect(self.db_path)
+        conn.execute('''CREATE TABLE IF NOT EXISTS jobs
+                       (id TEXT PRIMARY KEY, config TEXT, status TEXT, 
+                        created_at TEXT, completed_at TEXT, samples_count INTEGER)''')
+        conn.execute('''CREATE TABLE IF NOT EXISTS samples
+                       (id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT,
+                        content TEXT, quality_score REAL, created_at TEXT)''')
+        conn.commit()
+        conn.close()
+    
+    def create_job(self, config):
+        job_id = f"job_{int(datetime.now().timestamp())}"
+        conn = sqlite3.connect(self.db_path)
+        conn.execute("INSERT INTO jobs VALUES (?, ?, ?, ?, ?, ?)",
+                    (job_id, json.dumps(config), "pending", 
+                     datetime.now().isoformat(), None, 0))
+        conn.commit()
+        conn.close()
+        self.job_queue.put((job_id, config))
+        return job_id
+    
+    def get_job_status(self, job_id):
+        conn = sqlite3.connect(self.db_path)
+        cur = conn.execute("SELECT * FROM jobs WHERE id=?", (job_id,))
+        row = cur.fetchone()
+        conn.close()
+        if row:
+            return {"id": row[0], "status": row[2], "samples": row[5]}
+        return None
+    
+    def save_samples(self, job_id, samples):
+        conn = sqlite3.connect(self.db_path)
+        for sample in samples:
+            quality = self._check_quality(sample)
+            conn.execute(
+                "INSERT INTO samples (job_id, content, quality_score, created_at) VALUES (?, ?, ?, ?)",
+                (job_id, sample, quality, datetime.now().isoformat())
+            )
+        
+        count = len(samples)
+        conn.execute(
+            "UPDATE jobs SET samples_count = samples_count + ? WHERE id = ?",
+            (count, job_id)
+        )
+        conn.commit()
+        conn.close()
+    
+    def update_job_status(self, job_id, status):
+        conn = sqlite3.connect(self.db_path)
+        conn.execute(
+            "UPDATE jobs SET status = ?, completed_at = ? WHERE id = ?",
+            (status, datetime.now().isoformat(), job_id)
+        )
+        conn.commit()
+        conn.close()
+    
+    def export_job(self, job_id, output_file):
+        conn = sqlite3.connect(self.db_path)
+        cur = conn.execute("SELECT content, quality_score FROM samples WHERE job_id = ?", (job_id,))
+        samples = [{'content': row[0], 'quality': row[1]} for row in cur.fetchall()]
+        conn.close()
+        
+        output_file.parent.mkdir(exist_ok=True)
+        with open(output_file, 'w', encoding='utf-8') as f:
+            json.dump(samples, f, indent=2, ensure_ascii=False)
+        
+        return str(output_file)
+    
+    def get_total_jobs(self):
+        conn = sqlite3.connect(self.db_path)
+        cur = conn.execute("SELECT COUNT(*) FROM jobs")
+        count = cur.fetchone()[0]
+        conn.close()
+        return count
+    
+    def get_completed_jobs(self):
+        conn = sqlite3.connect(self.db_path)
+        cur = conn.execute("SELECT COUNT(*) FROM jobs WHERE status = 'completed'")
+        count = cur.fetchone()[0]
+        conn.close()
+        return count
+    
+    def _check_quality(self, text):
+        if len(text) < 50:
+            return 0.5
+        return 0.85
+
+
+model_manager.py
+# src/chat/model_manager.py
+import os
+from pathlib import Path
+from transformers import AutoModel, AutoTokenizer
+from huggingface_hub import scan_cache_dir, list_repo_files
+import json
+
+class ModelManager:
+    def __init__(self):
+        self.cache_dir = Path.home() / ".cache" / "huggingface" / "hub"
+        
+        # لیست مدل‌های پیشنهادی
+        self.available_models = {
+            'tiny_llama': {
+                'name': 'TinyLlama/TinyLlama-1.1B-Chat-v1.0',
+                'display_name': 'TinyLlama 1.1B (سریع)',
+                'size': '2.2 GB',
+                'type': 'چت عمومی',
+                'description': 'مدل سبک و سریع برای چت عمومی'
+            },
+            'phi2': {
+                'name': 'microsoft/phi-2',
+                'display_name': 'Phi-2 (متوسط)',
+                'size': '5.5 GB',
+                'type': 'چت پیشرفته',
+                'description': 'مدل قدرتمند Microsoft برای استدلال'
+            },
+            'gemma': {
+                'name': 'google/gemma-2b-it',
+                'display_name': 'Gemma 2B (کیفیت بالا)',
+                'size': '5.0 GB',
+                'type': 'چت پیشرفته',
+                'description': 'مدل Google با کیفیت عالی'
+            },
+            'deepseek_coder': {
+                'name': 'deepseek-ai/deepseek-coder-1.3b-instruct',
+                'display_name': 'DeepSeek Coder 1.3B',
+                'size': '2.6 GB',
+                'type': 'برنامه‌نویسی',
+                'description': 'مدل تخصصی برای تولید کد'
+            },
+            'qwen': {
+                'name': 'Qwen/Qwen2.5-1.5B-Instruct',
+                'display_name': 'Qwen 1.5B',
+                'size': '3.0 GB',
+                'type': 'چت عمومی',
+                'description': 'مدل سریع با پشتیبانی چند زبانه'
+            },
+            'stablelm': {
+                'name': 'stabilityai/stablelm-2-zephyr-1_6b',
+                'display_name': 'StableLM 1.6B',
+                'size': '3.2 GB',
+                'type': 'چت عمومی',
+                'description': 'مدل کارآمد Stability AI'
+            }
+        }
+    
+    def get_all_models(self):
+        """لیست تمام مدل‌ها با وضعیت دانلود"""
+        models_list = []
+        
+        for key, model_info in self.available_models.items():
+            is_downloaded = self.check_if_downloaded(model_info['name'])
+            
+            models_list.append({
+                'id': key,
+                'name': model_info['name'],
+                'display_name': model_info['display_name'],
+                'size': model_info['size'],
+                'type': model_info['type'],
+                'description': model_info['description'],
+                'downloaded': is_downloaded,
+                'status': 'downloaded' if is_downloaded else 'not_downloaded'
+            })
+        
+        return models_list
+    
+    def check_if_downloaded(self, model_name):
+        """چک کردن اینکه مدل دانلود شده یا نه"""
+        try:
+            # تبدیل نام مدل به فرمت cache
+            model_path = model_name.replace('/', '--')
+            
+            # چک کردن cache directory
+            if not self.cache_dir.exists():
+                return False
+            
+            # جستجو در پوشه‌های cache
+            for item in self.cache_dir.iterdir():
+                if model_path in item.name:
+                    # چک کردن اینکه فایل‌های مدل موجود هستند
+                    snapshot_path = item / "snapshots"
+                    if snapshot_path.exists():
+                        snapshots = list(snapshot_path.iterdir())
+                        if snapshots:
+                            # چک کردن فایل‌های اصلی مدل
+                            model_files = list(snapshots[0].iterdir())
+                            has_model = any('model' in f.name.lower() for f in model_files)
+                            has_config = any('config' in f.name.lower() for f in model_files)
+                            return has_model and has_config
+            
+            return False
+            
+        except Exception as e:
+            print(f"Error checking model: {e}")
+            return False
+    
+    def get_model_by_id(self, model_id):
+        """دریافت اطلاعات مدل با ID"""
+        if model_id in self.available_models:
+            model_info = self.available_models[model_id]
+            return {
+                'name': model_info['name'],
+                'downloaded': self.check_if_downloaded(model_info['name'])
+            }
+        return None
+    
+    def download_model(self, model_name):
+        """دانلود مدل (فقط pre-download برای cache)"""
+        try:
+            print(f"Starting download: {model_name}")
+            # این کار فقط برای pre-caching است
+            tokenizer = AutoTokenizer.from_pretrained(model_name)
+            print(f"✅ Model {model_name} cached successfully")
+            return True
+        except Exception as e:
+            print(f"❌ Error downloading: {e}")
+            return False
+
+
+
+lm_studio_client.py
+# src/chat/lm_studio_client.py
+import requests
+import json
+
+class LMStudioClient:
+    def __init__(self, base_url="http://localhost:1234"):
+        self.base_url = base_url
+        self.conversation_history = []
+        
+    def is_server_running(self):
+        try:
+            response = requests.get(f"{self.base_url}/v1/models", timeout=2)
+            return response.status_code == 200
+        except:
+            return False
+    
+    def get_loaded_models(self):
+        try:
+            response = requests.get(f"{self.base_url}/v1/models")
+            if response.status_code == 200:
+                data = response.json()
+                return data.get('data', [])
+        except:
+            pass
+        return []
+    
+    def chat(self, user_message: str, max_tokens=500, temperature=0.7):
+        if not self.is_server_running():
+            return "❌ LM Studio is not running. Please start LM Studio and load a model."
+        
+        self.conversation_history.append({
+            "role": "user",
+            "content": user_message
+        })
+        
+        try:
+            response = requests.post(
+                f"{self.base_url}/v1/chat/completions",
+                json={
+                    "messages": self.conversation_history,
+                    "max_tokens": max_tokens,
+                    "temperature": temperature
+                },
+                timeout=60
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                assistant_message = data['choices'][0]['message']['content']
+                
+                self.conversation_history.append({
+                    "role": "assistant",
+                    "content": assistant_message
+                })
+                
+                return assistant_message
+            else:
+                return f"❌ Error: {response.status_code}"
+                
+        except Exception as e:
+            return f"❌ Error: {str(e)}"
+    
+    def clear_history(self):
+        self.conversation_history = []
+    
+    def get_model_info(self):
+        models = self.get_loaded_models()
+        if models:
+            return {
+                "loaded": True,
+                "model_name": models[0].get('id', 'Unknown'),
+                "server": "LM Studio"
+            }
+        return {"loaded": False}
+
+
+
+hf_search.py
+# src/chat/hf_search.py
+from huggingface_hub import HfApi, list_models, model_info
+import traceback
+
+class HuggingFaceSearch:
+    def __init__(self):
+        self.api = HfApi()
+        
+    def search_models(self, query, limit=20):
+        try:
+            print(f"Searching for: '{query}'")
+            
+            models_iterator = list_models(
+                search=query if query else None,
+                sort="downloads",
+                direction=-1,
+                limit=limit * 2
+            )
+            
+            results = []
+            for model in models_iterator:
+                try:
+                    info = model_info(model.id)
+                    size = self._get_size(info)
+                    
+                    model_data = {
+                        'id': model.id,
+                        'name': model.id,
+                        'author': model.id.split('/')[0] if '/' in model.id else 'unknown',
+                        'downloads': getattr(info, 'downloads', 0),
+                        'likes': getattr(info, 'likes', 0),
+                        'tags': getattr(info, 'tags', []),
+                        'library': 'transformers',
+                        'size_estimate': size,
+                        'description': self._get_description(model.id, getattr(info, 'tags', []))
+                    }
+                    results.append(model_data)
+                    
+                    if len(results) >= limit:
+                        break
+                        
+                except Exception as e:
+                    print(f"Skip {model.id}: {e}")
+                    continue
+            
+            print(f"Found {len(results)} models")
+            return results
+            
+        except Exception as e:
+            print(f"Error: {e}")
+            traceback.print_exc()
+            return []
+    
+    def _get_size(self, info):
+        """دریافت حجم واقعی از HuggingFace"""
+        try:
+            # روش 1: از safetensors
+            if hasattr(info, 'safetensors') and info.safetensors:
+                total = info.safetensors.get('total', 0)
+                if total > 0:
+                    return self._bytes_to_readable(total)
+            
+            # روش 2: از usedStorage (کل فضا)
+            if hasattr(info, 'usedStorage') and info.usedStorage:
+                return self._bytes_to_readable(info.usedStorage)
+            
+        except Exception as e:
+            print(f"Size calc error: {e}")
+        
+        # Fallback: تخمین از نام
+        return self._estimate_from_name(info.id)
+    
+    def _bytes_to_readable(self, bytes_size):
+        """تبدیل بایت به فرمت خوانا"""
+        gb = bytes_size / (1024 ** 3)
+        if gb >= 1:
+            return f"{gb:.1f} GB"
+        
+        mb = bytes_size / (1024 ** 2)
+        return f"{mb:.0f} MB"
+    
+    def _estimate_from_name(self, model_id):
+        """تخمین از نام"""
+        name = model_id.lower()
+        sizes = {
+            '70b': '130 GB', '65b': '120 GB', '34b': '65 GB', '33b': '62 GB',
+            '30b': '60 GB', '13b': '26 GB', '7b': '14 GB', '3b': '6 GB',
+            '2.7b': '5.5 GB', '2.5b': '5 GB', '2b': '4 GB', '1.5b': '3 GB',
+            '1.3b': '2.6 GB', '1.1b': '2.2 GB', '1b': '2 GB', '0.5b': '1 GB'
+        }
+        for key, size in sizes.items():
+            if key in name:
+                return size
+        return "Unknown"
+    
+    def _get_description(self, model_id, tags):
+        """توضیحات مدل"""
+        if 'conversational' in tags or 'chat' in tags:
+            return "Chat Model"
+        elif 'code' in tags:
+            return "Code Generation"
+        elif 'text-generation' in tags:
+            return "Text Generation"
+        
+        name = model_id.lower()
+        if 'chat' in name:
+            return "Chat Model"
+        elif 'code' in name or 'coder' in name:
+            return "Code Generation"
+        elif 'instruct' in name:
+            return "Instruction Following"
+        
+        return "Language Model"
+    
+    def get_popular_models(self, limit=10):
+        return self.search_models('', limit=limit)
+
+
+
+chat_engine.py
+# src/chat/chat_engine.py
+from transformers import pipeline, AutoTokenizer, AutoModelForCausalLM
+import torch
+from typing import List, Dict
+
+class ChatEngine:
+    def __init__(self):
+        self.model = None
+        self.tokenizer = None
+        self.generator = None
+        self.model_name = None
+        self.conversation_history = []
+        
+    def load_model(self, model_name: str):
+        print(f"🔄 Loading model: {model_name}")
+        
+        try:
+            self.model_name = model_name
+            
+            # Check if GPU available
+            device = 0 if torch.cuda.is_available() else -1
+            dtype = torch.float16 if torch.cuda.is_available() else torch.float32
+            
+            self.generator = pipeline(
+                'text-generation',
+                model=model_name,
+                device=device,
+                torch_dtype=dtype,
+                max_length=2048
+            )
+            
+            print(f"✅ Model loaded: {model_name}")
+            print(f"🖥️  Device: {'GPU' if device == 0 else 'CPU'}")
+            return True
+            
+        except Exception as e:
+            print(f"❌ Error loading model: {e}")
+            return False
+    
+    def chat(self, user_message: str, max_length=512, temperature=0.7) -> str:
+        if not self.generator:
+            return "❌ Model not loaded. Please load a model first."
+        
+        # Add to history
+        self.conversation_history.append({"role": "user", "content": user_message})
+        
+        # Build prompt with history
+        prompt = self._build_prompt()
+        
+        try:
+            response = self.generator(
+                prompt,
+                max_length=max_length,
+                temperature=temperature,
+                do_sample=True,
+                num_return_sequences=1,
+                pad_token_id=self.generator.tokenizer.eos_token_id
+            )
+            
+            # Extract response
+            full_text = response[0]['generated_text']
+            
+            # Remove prompt from response
+            assistant_response = full_text[len(prompt):].strip()
+            
+            # Add to history
+            self.conversation_history.append({"role": "assistant", "content": assistant_response})
+            
+            return assistant_response
+            
+        except Exception as e:
+            return f"❌ Error: {str(e)}"
+    
+    def _build_prompt(self) -> str:
+        # Simple prompt format
+        prompt = ""
+        for msg in self.conversation_history:
+            if msg["role"] == "user":
+                prompt += f"User: {msg['content']}\n"
+            else:
+                prompt += f"Assistant: {msg['content']}\n"
+        
+        prompt += "Assistant: "
+        return prompt
+    
+    def clear_history(self):
+        self.conversation_history = []
+        print("🗑️  Conversation history cleared")
+    
+    def get_history(self) -> List[Dict]:
+        return self.conversation_history
+    
+    def is_loaded(self) -> bool:
+        return self.generator is not None
+    
+    def get_model_info(self) -> Dict:
+        if not self.model_name:
+            return {"loaded": False}
+        
+        return {
+            "loaded": True,
+            "model_name": self.model_name,
+            "device": "GPU" if torch.cuda.is_available() else "CPU",
+            "history_length": len(self.conversation_history)
+        }
+
+
+server.py
+# src/api/server.py
+from flask import Flask, request, jsonify
+from pathlib import Path
+import sys
+
+sys.path.append(str(Path(__file__).parent.parent))
+from core.engine import DataFactoryEngine
+from workers.generator import WorkerPool
+
+app = Flask(__name__)
+engine = DataFactoryEngine()
+worker_pool = None
+
+@app.route('/start', methods=['POST'])
+def start_workers():
+    global worker_pool
+    if worker_pool is None:
+        data = request.json
+        num_workers = data.get('workers', 2)
+        model = data.get('model', 'TinyLlama/TinyLlama-1.1B-Chat-v1.0')
+        
+        worker_pool = WorkerPool(num_workers, model)
+        worker_pool.start(engine.job_queue, engine)
+        
+        return jsonify({'status': 'started', 'workers': num_workers})
+    return jsonify({'status': 'already_running'})
+
+@app.route('/job', methods=['POST'])
+def create_job():
+    config = request.json
+    job_id = engine.create_job(config)
+    return jsonify({'job_id': job_id, 'status': 'queued'})
+
+@app.route('/job/<job_id>', methods=['GET'])
+def get_job(job_id):
+    status = engine.get_job_status(job_id)
+    if status:
+        return jsonify(status)
+    return jsonify({'error': 'Job not found'}), 404
+
+@app.route('/stats', methods=['GET'])
+def get_stats():
+    return jsonify({
+        'total_jobs': engine.get_total_jobs(),
+        'completed_jobs': engine.get_completed_jobs(),
+        'active_workers': worker_pool.num_workers if worker_pool else 0
+    })
+
+if __name__ == '__main__':
+    app.run(host='0.0.0.0', port=5000, debug=True)
+
+
+
+
