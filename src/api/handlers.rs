@@ -1,8 +1,10 @@
 ﻿// Location: arpadata/src/api/handlers.rs
 
 use actix_web::{web, HttpResponse, Responder};
+use actix_files::NamedFile;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
+use std::path::PathBuf;
 
 use crate::core::error::Result;
 use crate::core::types::CodeGenConfig;
@@ -15,7 +17,16 @@ pub struct AppState {
     pub lm_client: web::Data<LMStudioClient>,
 }
 
-/// Health check endpoint
+pub async fn index() -> Result<NamedFile> {
+    let path: PathBuf = "./templates/generator.html".parse().unwrap();
+    Ok(NamedFile::open(path)?)
+}
+
+pub async fn chat_page() -> Result<NamedFile> {
+    let path: PathBuf = "./templates/chat.html".parse().unwrap();
+    Ok(NamedFile::open(path)?)
+}
+
 pub async fn health_check() -> impl Responder {
     HttpResponse::Ok().json(serde_json::json!({
         "status": "healthy",
@@ -23,7 +34,6 @@ pub async fn health_check() -> impl Responder {
     }))
 }
 
-/// Generate code endpoint
 #[derive(Deserialize)]
 pub struct GenerateRequest {
     #[serde(flatten)]
@@ -43,7 +53,6 @@ pub async fn generate_code(
 ) -> Result<HttpResponse> {
     let config = req.into_inner().config;
 
-    // Validate config
     if config.variations == 0 || config.variations > 10 {
         return Ok(HttpResponse::BadRequest().json(GenerateResponse {
             success: false,
@@ -60,10 +69,8 @@ pub async fn generate_code(
         }));
     }
 
-    // Create job
     let job_id = state.code_factory.create_job(config).await?;
 
-    // Start generation in background
     let factory = state.code_factory.clone();
     tokio::spawn(async move {
         if let Err(e) = factory.generate_code(job_id).await {
@@ -78,7 +85,6 @@ pub async fn generate_code(
     }))
 }
 
-/// Get job status endpoint
 pub async fn get_job_status(
     state: web::Data<AppState>,
     path: web::Path<String>,
@@ -91,7 +97,6 @@ pub async fn get_job_status(
     Ok(HttpResponse::Ok().json(job))
 }
 
-/// Download generated code package
 pub async fn download_package(
     state: web::Data<AppState>,
     path: web::Path<String>,
@@ -110,7 +115,6 @@ pub async fn download_package(
         .body(zip_data))
 }
 
-/// LM Studio status endpoint
 pub async fn lm_studio_status(state: web::Data<AppState>) -> Result<HttpResponse> {
     let running = state.lm_client.is_server_running().await;
     let models = if running {
@@ -125,7 +129,6 @@ pub async fn lm_studio_status(state: web::Data<AppState>) -> Result<HttpResponse
     })))
 }
 
-/// Chat with LM Studio
 #[derive(Deserialize)]
 pub struct ChatRequest {
     message: String,
@@ -152,14 +155,12 @@ pub async fn chat(
     Ok(HttpResponse::Ok().json(ChatResponse { response }))
 }
 
-/// Clear chat history (stub for now)
 pub async fn clear_chat() -> impl Responder {
     HttpResponse::Ok().json(serde_json::json!({
         "success": true
     }))
 }
 
-/// Get model info
 pub async fn model_info(state: web::Data<AppState>) -> Result<HttpResponse> {
     let info = state.lm_client.get_model_info().await?;
     Ok(HttpResponse::Ok().json(info))

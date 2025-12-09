@@ -1,8 +1,7 @@
-﻿// Location: arpadata/src/main.rs
+// Location: arpadata/src/main.rs
 
 use actix_web::{web, App, HttpServer, middleware};
 use actix_cors::Cors;
-use std::sync::Arc;
 
 use arpadata::{
     api::{configure_routes, handlers::AppState},
@@ -23,13 +22,13 @@ async fn main() -> std::io::Result<()> {
         )
         .init();
 
-    tracing::info!("🚀 Starting ArpaData Server...");
+    tracing::info!("?? Starting ArpaData Server...");
 
     // Load configuration
     let config = Config::from_env()
         .expect("Failed to load configuration");
 
-    tracing::info!("📝 Configuration loaded");
+    tracing::info!("?? Configuration loaded");
     tracing::info!("   Database: {}", config.database.url);
     tracing::info!("   Server: {}:{}", config.server.host, config.server.port);
     tracing::info!("   LM Studio: {}", config.lm_studio.url);
@@ -39,7 +38,7 @@ async fn main() -> std::io::Result<()> {
         .await
         .expect("Failed to create database pool");
     
-    tracing::info!("✅ Database connected");
+    tracing::info!("? Database connected");
 
     // Initialize repositories
     let job_repo = JobRepository::new(pool.clone());
@@ -53,9 +52,9 @@ async fn main() -> std::io::Result<()> {
 
     // Check LM Studio connection
     if lm_client.is_server_running().await {
-        tracing::info!("✅ LM Studio connected");
+        tracing::info!("? LM Studio connected");
     } else {
-        tracing::warn!("⚠️  LM Studio not running at {}", config.lm_studio.url);
+        tracing::warn!("??  LM Studio not running at {}", config.lm_studio.url);
     }
 
     // Initialize validator
@@ -77,9 +76,9 @@ async fn main() -> std::io::Result<()> {
 
     let bind_addr = format!("{}:{}", config.server.host, config.server.port);
     
-    tracing::info!("🌐 Server starting at http://{}", bind_addr);
-    tracing::info!("📊 Dashboard: http://localhost:{}", config.server.port);
-    tracing::info!("💬 Chat: http://localhost:{}/chat", config.server.port);
+    tracing::info!("?? Server starting at http://{}", bind_addr);
+    tracing::info!("?? Dashboard: http://localhost:{}", config.server.port);
+    tracing::info!("?? Chat: http://localhost:{}/chat", config.server.port);
     
     // Start HTTP server
     HttpServer::new(move || {

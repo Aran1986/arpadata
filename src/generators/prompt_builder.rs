@@ -1,6 +1,6 @@
 ﻿// Location: arpadata/src/generators/prompt_builder.rs
 
-use crate::core::types::{CodeGenConfig, Language, CodeType, Complexity};
+use crate::core::types::CodeGenConfig;
 
 pub struct PromptBuilder;
 

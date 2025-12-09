@@ -1,7 +1,6 @@
 ﻿// Location: arpadata/src/api/routes.rs
 
 use actix_web::web;
-use actix_files::Files;
 
 use super::handlers::{self, AppState};
 
@@ -10,6 +9,11 @@ pub fn configure_routes(cfg: &mut web::ServiceConfig, state: AppState) {
         .app_data(web::Data::new(state.code_factory.clone()))
         .app_data(web::Data::new(state.lm_client.clone()))
         .app_data(web::Data::new(state.clone()))
+        
+        // Main pages
+        .route("/", web::get().to(handlers::index))
+        .route("/chat", web::get().to(handlers::chat_page))
+        
         // Health check
         .route("/health", web::get().to(handlers::health_check))
         
@@ -20,11 +24,7 @@ pub fn configure_routes(cfg: &mut web::ServiceConfig, state: AppState) {
         
         // LM Studio endpoints
         .route("/lm_studio/status", web::get().to(handlers::lm_studio_status))
-        .route("/chat", web::post().to(handlers::chat))
+        .route("/api/chat", web::post().to(handlers::chat))
         .route("/clear", web::post().to(handlers::clear_chat))
-        .route("/info", web::get().to(handlers::model_info))
-        
-        // Static files (HTML templates)
-        .service(Files::new("/static", "./static"))
-        .service(Files::new("/templates", "./templates"));
+        .route("/info", web::get().to(handlers::model_info));
 }

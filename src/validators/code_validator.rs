@@ -6,7 +6,7 @@ use tempfile::NamedTempFile;
 use std::io::Write;
 use tokio::time::timeout;
 
-use crate::core::error::{AppError, Result};
+use crate::core::error::Result;
 use crate::core::types::{Language, ValidationResult};
 
 pub struct CodeValidator {
